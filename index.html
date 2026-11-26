@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meta 프리뷰 추출기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root {
+  --bg: #EEF2F7; --surface: #FFFFFF; --surface-2: #F7F9FC; --border: #DDE3EC;
+  --border-focus: #1877F2; --fg: #111827; --fg-muted: #6B7280; --fg-subtle: #9CA3AF;
+  --accent: #1877F2; --accent-hover: #0F6EDA; --accent-bg: #EBF4FF; --accent-border: #BFDBFE;
+  --success: #059669; --success-bg: #ECFDF5; --success-border: #A7F3D0;
+  --error: #DC2626; --error-bg: #FEF2F2; --error-border: #FECACA;
+  --warn-bg: #FFFBEB; --warn-border: #FCD34D; --warn: #B45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D1117; --surface: #161B22; --surface-2: #1C2128; --border: #2D3748;
+    --border-focus: #58A6FF; --fg: #E6EDF3; --fg-muted: #8B949E; --fg-subtle: #57606A;
+    --accent: #58A6FF; --accent-hover: #79B8FF; --accent-bg: #0D2237; --accent-border: #1C3E60;
+    --success: #3FB950; --success-bg: #0D1F12; --success-border: #1A3D22;
+    --error: #F85149; --error-bg: #2D1515; --error-border: #5A2020;
+    --warn-bg: #2A1F0A; --warn-border: #5C3D0A; --warn: #E3B341;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font-family: 'Noto Sans KR', system-ui, sans-serif;
+  background: var(--bg); color: var(--fg);
+  margin: 0; padding: 32px 16px; min-height: 100vh;
+}
+.wrapper { max-width: 840px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.page-header { display: flex; align-items: center; gap: 13px; margin-bottom: 4px; }
+.logo { width: 40px; height: 40px; background: var(--accent); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.logo svg { width: 20px; height: 20px; }
+.page-title { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; margin: 0; }
+.page-sub { font-size: 12.5px; color: var(--fg-muted); margin: 2px 0 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
+.card.dimmed { opacity: 0.45; pointer-events: none; }
+.section-label { font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-muted); margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+.section-label .dot { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.section-label.done .dot { background: var(--success-bg); color: var(--success); }
+.token-row { display: flex; gap: 10px; align-items: flex-start; }
+.token-row .input-wrap { flex: 1; position: relative; }
+.save-label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-muted); white-space: nowrap; padding-top: 10px; cursor: pointer; user-select: none; }
+.save-label input[type="checkbox"] { accent-color: var(--accent); }
+input[type="text"], input[type="password"], input[type="search"] {
+  font-family: 'Noto Sans KR', sans-serif; font-size: 13.5px; padding: 9px 12px;
+  border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-2);
+  color: var(--fg); outline: none; width: 100%; transition: border-color 0.15s;
+}
+input:focus { border-color: var(--border-focus); }
+input::placeholder { color: var(--fg-subtle); }
+.toggle-vis { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--fg-muted); display: flex; align-items: center; padding: 2px; }
+.hint { font-size: 11px; color: var(--fg-muted); margin: 5px 0 0; opacity: 0.75; }
+.load-row { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+.btn { font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: background 0.13s, opacity 0.13s; white-space: nowrap; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost { background: var(--surface-2); color: var(--fg-muted); border: 1px solid var(--border); }
+.btn-ghost:hover { color: var(--fg); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-xs { font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer; white-space: nowrap; }
+.btn-link-xs { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-border); }
+.btn-link-xs.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+.btn-csv-xs { background: var(--surface-2); color: var(--fg-muted); border: 1px solid var(--border); }
+.btn-csv-xs:hover { color: var(--fg); }
+.account-search-wrap { margin-bottom: 12px; position: relative; }
+.account-search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--fg-muted); pointer-events: none; }
+.account-search-wrap input { padding-left: 32px; }
+.account-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.account-card { border: 1.5px solid var(--border); border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: border-color 0.13s, background 0.13s; display: flex; flex-direction: column; gap: 4px; }
+.account-card:hover { border-color: var(--accent); background: var(--accent-bg); }
+.account-card.selected { border-color: var(--accent); background: var(--accent-bg); }
+.account-card-name { font-size: 13px; font-weight: 600; }
+.account-card-id { font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.account-card-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.badge-status { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; font-family: 'Space Grotesk', sans-serif; }
+.badge-active { background: var(--success-bg); color: var(--success); }
+.badge-inactive { background: var(--surface-2); color: var(--fg-subtle); }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.account-card-bm { font-size: 10.5px; color: var(--fg-subtle); }
+.filter-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.filter-row .form-group { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+.filter-row label { font-size: 11px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fg-muted); }
+.filter-row label .opt { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.65; margin-left: 4px; }
+.selected-account-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: var(--accent-bg); border: 1px solid var(--accent-border); margin-bottom: 14px; flex-wrap: wrap; }
+.selected-account-bar .acc-name { font-size: 13px; font-weight: 600; color: var(--accent); flex: 1; }
+.selected-account-bar .acc-id { font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.change-btn { font-size: 11px; color: var(--accent); background: none; border: none; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.75s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--fg-muted); padding: 10px 0; }
+.alert { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: 8px; font-size: 13px; line-height: 1.55; border: 1px solid; }
+.alert-error { background: var(--error-bg); color: var(--error); border-color: var(--error-border); }
+.alert-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+.results-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.result-count { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.badge { background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 460px; }
+thead { background: var(--surface-2); }
+th { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); padding: 9px 13px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 9px 13px; vertical-align: middle; border-bottom: 1px solid var(--border); min-width: 0; }
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--surface-2); }
+.cell-name { font-weight: 500; word-break: break-word; }
+.cell-id { font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.link-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.link-url { font-size: 12px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.no-link { font-size: 12px; color: var(--fg-subtle); }
+.empty { text-align: center; padding: 44px 24px; color: var(--fg-muted); }
+.empty-title { font-size: 14px; font-weight: 600; color: var(--fg); margin: 0 0 5px; }
+.empty-desc { font-size: 12.5px; margin: 0; }
+.footnote { font-size: 11px; color: var(--fg-muted); margin: 10px 0 0; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="page-header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1 class="page-title">Meta 광고 프리뷰 링크 추출기</h1>
+      <p class="page-sub">BM 계정을 선택하고 소재명 필터를 입력하면 미리보기 공유 링크를 자동 추출합니다</p>
+    </div>
+  </div>
+
+  <!-- Step 1: Token -->
+  <div class="card" id="tokenCard">
+    <p class="section-label"><span class="dot">1</span> 액세스 토큰</p>
+    <div class="token-row">
+      <div class="input-wrap">
+        <input type="password" id="token" placeholder="EAAxxxxxxxxxxxxxxx..." autocomplete="off" spellcheck="false" style="padding-right:38px">
+        <button class="toggle-vis" onclick="toggleVis('token')" title="보기/숨기기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <label class="save-label"><input type="checkbox" id="saveToken" onchange="onSaveChange()"> 이 브라우저에 저장</label>
+    </div>
+    <p class="hint">토큰은 이 브라우저의 로컬 스토리지에만 저장됩니다.</p>
+    <div class="load-row">
+      <button class="btn btn-primary btn-sm" onclick="loadAccounts()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        BM 계정 불러오기
+      </button>
+      <div id="loadStatus"></div>
+    </div>
+  </div>
+
+  <!-- Step 2: Account select -->
+  <div class="card" id="accountCard" hidden>
+    <p class="section-label" id="accountLabel"><span class="dot">2</span> 광고 계정 선택</p>
+    <div id="selectedBar" hidden>
+      <div class="selected-account-bar">
+        <span class="acc-name" id="selName"></span>
+        <span class="acc-id" id="selId"></span>
+        <button class="change-btn" onclick="changeAccount()">변경</button>
+      </div>
+    </div>
+    <div id="accountListWrap">
+      <div class="account-search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" id="accountSearch" placeholder="계정명 또는 ID 검색..." oninput="filterAccounts()">
+      </div>
+      <div class="account-grid" id="accountGrid"></div>
+      <p id="accountCount" class="hint" style="margin-top:10px"></p>
+    </div>
+    <!-- 직접 입력 폴백 -->
+    <div id="manualAccountWrap" hidden>
+      <div class="alert alert-warn" style="margin-bottom:12px">
+        ⚠️ BM 계정 목록을 불러오려면 토큰에 <strong>business_management</strong> 권한이 필요합니다.<br>
+        <span style="font-size:12px;margin-top:4px;display:block">토큰 재생성 경로: Business Settings → System Users → <em>토큰 생성</em> → <code>ads_read</code> + <code>business_management</code> 체크</span>
+      </div>
+      <div class="filter-row" style="align-items:flex-end">
+        <div class="form-group" style="flex:1">
+          <label>광고 계정 ID <span class="opt">(직접 입력)</span></label>
+          <input type="text" id="manualAccountId" placeholder="123456789" oninput="onManualIdChange()">
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="applyManualAccount()">확인</button>
+      </div>
+      <p class="hint">광고 계정 ID는 Ads Manager URL의 <code>act=</code> 뒤 숫자입니다.</p>
+    </div>
+  </div>
+
+  <!-- Step 3: Filter + Extract -->
+  <div class="card dimmed" id="extractCard">
+    <p class="section-label"><span class="dot">3</span> 소재 필터 및 추출</p>
+    <div class="filter-row">
+      <div class="form-group">
+        <label>소재명 필터<span class="opt">(선택)</span></label>
+        <input type="text" id="nameFilter" placeholder="예: 한아_261002">
+      </div>
+      <button class="btn btn-primary" id="extractBtn" onclick="startFetch()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        링크 추출
+      </button>
+    </div>
+  </div>
+
+  <div id="statusArea" hidden></div>
+  <div id="resultsCard" hidden class="card"></div>
+
+</div>
+
+<script>
+  let accounts = [], selectedAccount = null, allAds = [];
+
+  const STATUS = {
+    1: { label: '활성', cls: 'badge-active' },
+    2: { label: '비활성', cls: 'badge-inactive' },
+    3: { label: '미결제', cls: 'badge-warn' },
+    7: { label: '검토중', cls: 'badge-warn' },
+    9: { label: '유예기간', cls: 'badge-warn' },
+    100: { label: '종료예정', cls: 'badge-warn' },
+    101: { label: '종료됨', cls: 'badge-inactive' },
+  };
+
+  (function init() {
+    try {
+      const saved = localStorage.getItem('meta_access_token');
+      if (saved) {
+        document.getElementById('token').value = saved;
+        document.getElementById('saveToken').checked = true;
+        loadAccounts(true);
+      }
+    } catch (_) {}
+  })();
+
+  function onSaveChange() {
+    const checked = document.getElementById('saveToken').checked;
+    const token = document.getElementById('token').value.trim();
+    try {
+      if (checked && token) localStorage.setItem('meta_access_token', token);
+      else if (!checked) localStorage.removeItem('meta_access_token');
+    } catch (_) {}
+  }
+
+  function toggleVis(id) {
+    const inp = document.getElementById(id);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+
+  async function loadAccounts(silent = false) {
+    const token = document.getElementById('token').value.trim();
+    if (!token) { if (!silent) setLoadStatus('error', '토큰을 먼저 입력해주세요.'); return; }
+    if (document.getElementById('saveToken').checked) {
+      try { localStorage.setItem('meta_access_token', token); } catch (_) {}
+    }
+    setLoadStatus('loading', '계정 목록 로딩 중...');
+    try {
+      const res = await fetch('https://graph.facebook.com/v19.0/me/adaccounts?' +
+        new URLSearchParams({ fields: 'id,name,account_status,business', limit: '200', access_token: token }));
+      const json = await res.json();
+      if (json.error) throw new Error(json.error.message);
+      let list = json.data || [];
+      let next = json.paging?.next;
+      while (next) {
+        const r2 = await fetch(next);
+        const j2 = await r2.json();
+        list = list.concat(j2.data || []);
+        next = j2.paging?.next || null;
+      }
+      accounts = list.sort((a, b) => {
+        const diff = (a.account_status === 1 ? 0 : 1) - (b.account_status === 1 ? 0 : 1);
+        return diff !== 0 ? diff : (a.name || '').localeCompare(b.name || '', 'ko');
+      });
+      setLoadStatus('ok', accounts.length + '개 계정 로드됨');
+      renderAccountList(accounts);
+      document.getElementById('accountCard').hidden = false;
+      document.getElementById('accountListWrap').hidden = false;
+      document.getElementById('manualAccountWrap').hidden = true;
+    } catch (err) {
+      const msg = err.message || '';
+      const needsBizPerm = msg.includes('business_management') || msg.includes('#100');
+      setLoadStatus('error', friendlyError(msg));
+      // BM 권한 없는 경우 직접 입력 폴백 표시
+      document.getElementById('accountCard').hidden = false;
+      document.getElementById('accountListWrap').hidden = true;
+      document.getElementById('manualAccountWrap').hidden = false;
+    }
+  }
+
+  function renderAccountList(list) {
+    const grid = document.getElementById('accountGrid');
+    const count = document.getElementById('accountCount');
+    grid.innerHTML = '';
+    if (list.length === 0) {
+      grid.innerHTML = '<p style="color:var(--fg-muted);font-size:13px">조건에 맞는 계정이 없습니다.</p>';
+      count.textContent = '';
+      return;
+    }
+    list.forEach(acc => {
+      const rawId = acc.id.replace(/^act_/, '');
+      const statusInfo = STATUS[acc.account_status] || { label: '알 수 없음', cls: 'badge-inactive' };
+      const bmName = acc.business?.name || '';
+      const isSelected = selectedAccount && selectedAccount.id === rawId;
+      const card = document.createElement('div');
+      card.className = 'account-card' + (isSelected ? ' selected' : '');
+      card.dataset.id = rawId;
+      card.innerHTML = `
+        <div class="account-card-name">${esc(acc.name || '이름 없음')}</div>
+        <div class="account-card-id">${rawId}</div>
+        <div class="account-card-meta">
+          <span class="badge-status ${statusInfo.cls}">${statusInfo.label}</span>
+          ${bmName ? `<span class="account-card-bm">${esc(bmName)}</span>` : ''}
+        </div>`;
+      card.addEventListener('click', () => selectAccount(rawId, acc.name || '이름 없음'));
+      grid.appendChild(card);
+    });
+    count.textContent = '총 ' + list.length + '개 계정';
+  }
+
+  function filterAccounts() {
+    const q = document.getElementById('accountSearch').value.toLowerCase();
+    renderAccountList(q ? accounts.filter(a => (a.name || '').toLowerCase().includes(q) || a.id.includes(q)) : accounts);
+  }
+
+  function selectAccount(id, name) {
+    selectedAccount = { id, name };
+    document.getElementById('selName').textContent = name;
+    document.getElementById('selId').textContent = id;
+    document.getElementById('selectedBar').hidden = false;
+    document.getElementById('accountListWrap').hidden = true;
+    const lbl = document.getElementById('accountLabel');
+    lbl.querySelector('.dot').textContent = '✓';
+    lbl.classList.add('done');
+    document.getElementById('extractCard').classList.remove('dimmed');
+    document.getElementById('extractBtn').disabled = false;
+    document.getElementById('resultsCard').hidden = true;
+    document.getElementById('statusArea').hidden = true;
+    allAds = [];
+  }
+
+  function changeAccount() {
+    document.getElementById('selectedBar').hidden = true;
+    // 계정 목록 있으면 목록, 없으면 직접입력 표시
+    const hasAccounts = accounts.length > 0;
+    document.getElementById('accountListWrap').hidden = !hasAccounts;
+    document.getElementById('manualAccountWrap').hidden = hasAccounts;
+    const lbl = document.getElementById('accountLabel');
+    lbl.querySelector('.dot').textContent = '2';
+    lbl.classList.remove('done');
+    document.getElementById('extractCard').classList.add('dimmed');
+    document.getElementById('extractBtn').disabled = true;
+    selectedAccount = null;
+    if (hasAccounts) filterAccounts();
+  }
+
+  function onManualIdChange() {
+    // 미리 활성화 불필요, applyManualAccount에서 처리
+  }
+
+  function applyManualAccount() {
+    const raw = document.getElementById('manualAccountId').value.trim().replace(/^act_/, '');
+    if (!raw || !/^\d+$/.test(raw)) {
+      alert('유효한 광고 계정 ID(숫자)를 입력해주세요.');
+      return;
+    }
+    selectAccount(raw, 'act_' + raw);
+  }
+
+  async function startFetch() {
+    if (!selectedAccount) return;
+    const token = document.getElementById('token').value.trim();
+    const filter = document.getElementById('nameFilter').value.trim();
+    const btn = document.getElementById('extractBtn');
+    btn.disabled = true;
+    document.getElementById('resultsCard').hidden = true;
+    setMainStatus('loading', selectedAccount.name + ' 광고 소재 로딩 중...');
+    try {
+      const ads = await fetchAll('act_' + selectedAccount.id, token, filter);
+      allAds = ads;
+      renderResults(ads);
+    } catch (err) {
+      setMainStatus('error', friendlyError(err.message));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function fetchAll(accountId, token, nameFilter) {
+    let ads = [];
+    const params = { fields: 'id,name,preview_shareable_link,campaign{id,name},adset{id,name}', access_token: token, limit: '100' };
+    if (nameFilter) params.filtering = JSON.stringify([{ field: 'name', operator: 'CONTAIN', value: nameFilter }]);
+    let url = 'https://graph.facebook.com/v19.0/' + accountId + '/ads?' + new URLSearchParams(params);
+    while (url) {
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.error) throw new Error(json.error.message || 'API 오류');
+      ads = ads.concat(json.data || []);
+      setMainStatus('loading', '소재 로딩 중... (' + ads.length + '개)');
+      url = json.paging?.next || null;
+    }
+    return ads;
+  }
+
+  function renderResults(ads) {
+    const card = document.getElementById('resultsCard');
+    card.innerHTML = '';
+    card.hidden = false;
+    setMainStatus('', '');
+    if (ads.length === 0) {
+      card.innerHTML = `<div class="empty"><p class="empty-title">검색 결과 없음</p><p class="empty-desc">조건에 맞는 광고 소재가 없습니다. 필터를 비워보세요.</p></div>`;
+      return;
+    }
+    const noLink = ads.filter(a => !a.preview_shareable_link).length;
+    const bar = document.createElement('div');
+    bar.className = 'results-bar';
+    bar.innerHTML = `
+      <div class="result-count"><span class="badge">${ads.length}</span> 개 광고 소재</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-xs btn-csv-xs" onclick="exportCSV()">CSV 복사</button>
+        <button class="btn-xs btn-link-xs" onclick="copyAllLinks()">링크만 복사</button>
+      </div>`;
+    card.appendChild(bar);
+    if (noLink > 0) {
+      const warn = document.createElement('div');
+      warn.className = 'alert alert-warn';
+      warn.style.marginBottom = '14px';
+      warn.innerHTML = `⚠️ ${noLink}개 소재는 프리뷰 공유가 비활성화 상태입니다. 광고 편집 → 공유 아이콘 → <strong>링크 공유</strong>에서 공유를 켠 뒤 다시 추출해주세요.`;
+      card.appendChild(warn);
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    const tbl = document.createElement('table');
+    tbl.innerHTML = `<thead><tr><th>#</th><th>캠페인명</th><th>그룹명</th><th>소재명</th><th>광고 ID</th><th>프리뷰 링크</th><th></th></tr></thead>`;
+    const tbody = document.createElement('tbody');
+    ads.forEach((ad, i) => {
+      const link = ad.preview_shareable_link || null;
+      const campName = ad.campaign?.name || '—';
+      const adsetName = ad.adset?.name || '—';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:var(--fg-subtle);font-variant-numeric:tabular-nums;width:32px;font-size:12px">${i + 1}</td>
+        <td><div class="cell-name" style="font-size:12px;font-weight:400;color:var(--fg-muted)">${esc(campName)}</div></td>
+        <td><div class="cell-name" style="font-size:12px;font-weight:400;color:var(--fg-muted)">${esc(adsetName)}</div></td>
+        <td><div class="cell-name">${esc(ad.name)}</div></td>
+        <td><div class="cell-id">${ad.id}</div></td>
+        <td style="max-width:220px">${link ? `<div class="link-row"><span class="link-url" title="${esc(link)}">${esc(link)}</span></div>` : '<span class="no-link">—</span>'}</td>
+        <td style="width:68px">${link ? `<button class="btn-xs btn-link-xs" data-url="${esc(link)}" onclick="copyLink(this)">복사</button>` : ''}</td>`;
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    wrap.appendChild(tbl);
+    card.appendChild(wrap);
+    if (noLink === 0) {
+      const foot = document.createElement('p');
+      foot.className = 'footnote';
+      foot.textContent = '* 프리뷰 링크는 24시간 동안 유효하며 광고 조회수에 포함되지 않습니다.';
+      card.appendChild(foot);
+    }
+  }
+
+  function copyLink(btn) {
+    const url = btn.getAttribute('data-url');
+    navigator.clipboard.writeText(url).then(() => flash(btn, '✓')).catch(() => { fallbackCopy(url); flash(btn, '✓'); });
+  }
+  function copyAllLinks() {
+    const links = allAds.map(a => a.preview_shareable_link || '').filter(Boolean).join('\n');
+    navigator.clipboard.writeText(links).catch(() => fallbackCopy(links));
+  }
+  function exportCSV() {
+    const rows = ['캠페인명,그룹명,소재명,광고ID,프리뷰링크'];
+    allAds.forEach(a => rows.push(`"${(a.campaign?.name||'').replace(/"/g,'""')}","${(a.adset?.name||'').replace(/"/g,'""')}","${(a.name||'').replace(/"/g,'""')}","${a.id}","${a.preview_shareable_link||''}"`));
+    navigator.clipboard.writeText(rows.join('\n')).catch(() => fallbackCopy(rows.join('\n')));
+    const btn = document.querySelector('.btn-csv-xs');
+    if (btn) flash(btn, '✓ 복사됨', 'CSV 복사');
+  }
+  function flash(btn, ok, restore) {
+    const orig = restore || btn.textContent;
+    btn.textContent = ok; btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('ok'); }, 2000);
+  }
+  function fallbackCopy(text) {
+    const ta = Object.assign(document.createElement('textarea'), { value: text, style: 'position:fixed;opacity:0' });
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+  }
+  function setLoadStatus(type, msg) {
+    const el = document.getElementById('loadStatus');
+    if (type === 'loading') el.innerHTML = `<div class="loading"><div class="spinner"></div><span>${msg}</span></div>`;
+    else if (type === 'ok') el.innerHTML = `<span style="font-size:12px;color:var(--success)">✓ ${msg}</span>`;
+    else if (type === 'error') el.innerHTML = `<span style="font-size:12px;color:var(--error)">⚠️ ${msg}</span>`;
+    else el.innerHTML = '';
+  }
+  function setMainStatus(type, msg) {
+    const area = document.getElementById('statusArea');
+    if (type === 'loading') { area.hidden = false; area.innerHTML = `<div class="card"><div class="loading"><div class="spinner"></div><span>${msg}</span></div></div>`; }
+    else if (type === 'error') { area.hidden = false; area.innerHTML = `<div class="alert alert-error">⚠️ ${msg}</div>`; }
+    else area.hidden = true;
+  }
+  function friendlyError(msg) {
+    // 원문 에러를 그대로 표시해서 디버깅에 활용
+    return msg || '알 수 없는 오류가 발생했습니다.';
+  }
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  document.getElementById('token').addEventListener('keydown', e => { if (e.key === 'Enter') loadAccounts(); });
+  document.getElementById('nameFilter').addEventListener('keydown', e => { if (e.key === 'Enter') startFetch(); });
+</script>
+</body>
+</html>
